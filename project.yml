@@ -20,7 +20,8 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: V语
+        CFBundleDisplayName: 小游戏
+        CFBundleName: 小游戏
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         VYuICloudEnabled: $(VYU_ICLOUD_ENABLED)
@@ -34,7 +35,7 @@ targets:
         NSUbiquitousContainers:
           iCloud.app.vyu.ios:
             NSUbiquitousContainerIsDocumentScopePublic: false
-            NSUbiquitousContainerName: V语
+            NSUbiquitousContainerName: 小游戏
             NSUbiquitousContainerSupportedFolderLevels: Any
         UIBackgroundModes: [audio]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
@@ -46,7 +47,7 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: NO
         MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "28"
+        CURRENT_PROJECT_VERSION: "29"
   VYuTests:
     type: bundle.unit-test
     platform: iOS

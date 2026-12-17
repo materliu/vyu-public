@@ -182,6 +182,9 @@ struct ContentView: View {
             browser.downloadNotice = nil
             showDownloadToast(message, warning: true)
         }
+        .onChange(of: downloads.duplicateNotice) { _, _ in
+            showDownloadToast("发现重复文件，两份都已保留", warning: true)
+        }
         .onChange(of: downloads.records) { _, records in
             for record in records where watchedDownloads[record.id] != nil {
                 if record.phase == .failed {
@@ -215,7 +218,7 @@ struct ContentView: View {
                     Label("离线", systemImage: "arrow.down.circle").tag(2).accessibilityIdentifier("sidebarDownloads")
                 }
                 .listStyle(.sidebar)
-                .navigationTitle("V语")
+                .navigationTitle("小游戏")
                 .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 280)
             } detail: {
                 NavigationStack {
@@ -381,7 +384,7 @@ struct ContentView: View {
             }
         }
         .background(canvas)
-        .navigationTitle("V语")
+        .navigationTitle("小游戏")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { hideContentButton }
@@ -837,6 +840,9 @@ struct ContentView: View {
                 }
                 Divider()
                 if record.phase == .complete {
+                    if let digest = record.fileMD5 {
+                        Button("复制 MD5", systemImage: "doc.on.doc") { UIPasteboard.general.string = digest }
+                    }
                     if downloads.localURL(for: record)?.pathExtension.lowercased() == "movpkg" {
                         Button("准备 iCloud 同步", systemImage: "icloud.and.arrow.up") {
                             downloads.prepareCloudCopy(id: record.id, retry: true)
@@ -902,6 +908,11 @@ struct ContentView: View {
                 Text(sourceLabel(record)).font(.caption).foregroundStyle(.secondary)
                 if record.phase == .complete {
                     Text(status(record)).font(.caption).foregroundStyle(.secondary)
+                    if let match = downloads.duplicate(of: record) {
+                        let name = videoMetadata.displayTitle(for: match.id, fallback: match.candidate.title)
+                        Label("与《\(name)》重复", systemImage: "doc.on.doc")
+                            .font(.caption).foregroundStyle(.orange).lineLimit(2)
+                    }
                     if let preparation = downloads.cloudPreparationStatus[record.id] {
                         Text(preparation).font(.caption).foregroundStyle(.secondary)
                     }

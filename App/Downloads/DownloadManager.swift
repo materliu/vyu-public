@@ -5,6 +5,21 @@ import Darwin
 import Foundation
 import WebKit
 
+// Serialize large reads. MD5 is only a duplicate hint, never an integrity check.
+actor VideoFileHasher {
+    func digest(_ url: URL) throws -> String? {
+        let info = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+        guard info.isRegularFile == true, info.isSymbolicLink != true else { return nil }
+        let file = try FileHandle(forReadingFrom: url)
+        defer { try? file.close() }
+        var hash = Insecure.MD5()
+        while let chunk = try file.read(upToCount: 1024 * 1024), !chunk.isEmpty {
+            hash.update(data: chunk)
+        }
+        return hash.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+}
+
 /// Identity captured without reading media bytes. Directory identities also
 /// prevent a replaced Media directory from inheriting an earlier safety check.
 struct VideoCacheFileIdentity: Sendable, Equatable, Codable {
@@ -172,6 +187,33 @@ final class DownloadManager: NSObject, ObservableObject {
         backgroundHLS.onEventsFinished = { [weak self] identifier in self?.backgroundEventsFinished(identifier) }
         restoringIDs = Set(records.map(\.id))
         Task { await restoreTasks() }
+        for record in records where record.phase == .complete && record.fileMD5 == nil {
+            checkDuplicate(record.id, notify: false)
+        }
+    }
+
+    private let hasher = VideoFileHasher()
+    @Published private(set) var duplicateNotice: UUID?
+
+    func duplicate(of record: DownloadRecord) -> DownloadRecord? {
+        guard record.phase == .complete, let digest = record.fileMD5 else { return nil }
+        return records.first {
+            $0.id != record.id && $0.phase == .complete && $0.fileMD5 == digest && localURL(for: $0) != nil
+        }
+    }
+
+    private func checkDuplicate(_ id: UUID, notify: Bool = true) {
+        guard let i = index(id), let url = localURL(for: records[i]) else { return }
+        Task(priority: .utility) { [weak self, hasher] in
+            guard let digest = try? await hasher.digest(url),
+                  let self, let position = self.index(id),
+                  self.records[position].phase == .complete,
+                  self.localURL(for: self.records[position]) == url,
+                  self.commit(id, { $0.fileMD5 = digest }) else { return }
+            if notify, self.duplicate(of: self.records[position]) != nil {
+                self.duplicateNotice = UUID()
+            }
+        }
     }
 
     static func handleBackgroundEvents(identifier: String, completionHandler: @escaping () -> Void) {
@@ -317,6 +359,7 @@ final class DownloadManager: NSObject, ObservableObject {
                     $0.duration = result.duration; $0.hasAudio = result.hasAudio
                 }
                 if saved {
+                    self.checkDuplicate(id)
                     self.thumbnailStore.remove(id: id)
                     self.hlsLocations.removeValue(forKey: id)
                     try? FileManager.default.removeItem(at: original)
@@ -1127,6 +1170,7 @@ final class DownloadManager: NSObject, ObservableObject {
                 throw DownloadIssue.unsupported("无法保存导入记录，请检查存储空间。")
             }
             diagnostics.update(token: token, stage: .complete)
+            checkDuplicate(id)
             return record
         } catch {
             diagnostics.update(token: token, error: error)
@@ -1323,6 +1367,7 @@ final class DownloadManager: NSObject, ObservableObject {
             touchedIDs.insert(manifest.id)
             thumbnailStore.remove(id: manifest.id)
             storageError = nil; records = updated
+            checkDuplicate(imported.id)
             return imported
         } catch is CancellationError {
             throw CancellationError()
@@ -1532,7 +1577,10 @@ final class DownloadManager: NSObject, ObservableObject {
             }
             guard tokens[id] == attempt, let record = records.first(where: { $0.id == id }), record.phase == .validating else { return }
             let saved = commit(id) { $0.phase = .complete; $0.progress = 1; $0.duration = duration; $0.hasAudio = hasAudio; $0.failure = !hasAudio ? "视频没有音轨，离线播放将无声。" : nil }
-            if saved { diagnostics.update(token: attempt, stage: .complete) }
+            if saved {
+                diagnostics.update(token: attempt, stage: .complete)
+                checkDuplicate(id)
+            }
             else if let index = index(id) {
                 // Keep the validated file and the persisted validating path.
                 // Never expose a completed/cloud-eligible record on write failure.

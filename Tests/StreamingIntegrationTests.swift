@@ -93,6 +93,22 @@ import XCTest
         XCTAssertFalse(video.isEmpty)
     }
 
+    func testDuplicateDownloadMatchesFileMD5() async throws {
+        let manager = makeManager()
+        let source = candidate("media/direct.mp4", kind: .file)
+        let first = await manager.start(candidate: source, cookies: [])
+        let record = try await completedRecord(manager, id: first)
+        let bytes = try Data(contentsOf: XCTUnwrap(manager.localURL(for: record)))
+        let expected = Insecure.MD5.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+        XCTAssertNil(manager.duplicateNotice)
+        let second = await manager.start(candidate: source, cookies: [])
+        _ = try await completedRecord(manager, id: second)
+        try await waitUntil("No duplicate notice", timeout: 5) { manager.duplicateNotice != nil }
+        let current = try XCTUnwrap(manager.records.first { $0.id == second })
+        XCTAssertEqual(current.fileMD5, expected)
+        XCTAssertEqual(manager.duplicate(of: current)?.id, first)
+    }
+
     func testFileThumbnailIsGeneratedOfflinePersistsAndIsRemovedWithCache() async throws {
         let manager = makeManager()
         let source = candidate("media/direct.mp4", kind: .file)

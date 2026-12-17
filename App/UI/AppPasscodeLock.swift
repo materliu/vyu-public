@@ -159,7 +159,7 @@ private struct ConcealedContentView: View {
                         .background(Color(uiColor: .systemGroupedBackground))
                         .toolbar {
                             ToolbarItem(placement: .principal) {
-                                Text("V语").font(.headline)
+                                Text("小游戏").font(.headline)
                                     .padding(.horizontal, 32).padding(.vertical, 12)
                                     .contentShape(Rectangle())
                                     .onLongPressGesture(minimumDuration: 2) { lock.showPrompt() }

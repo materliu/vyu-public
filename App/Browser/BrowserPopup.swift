@@ -160,7 +160,7 @@ extension BrowserPopup: WKNavigationDelegate {
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard !isClosed, Self.allowsNavigation(navigationAction.request.url) else {
             if navigationAction.targetFrame?.isMainFrame != false {
-                showError("此登录链接无法在 V语 中打开，请返回原页面。")
+                showError("此登录链接无法在小游戏中打开，请返回原页面。")
             }
             decisionHandler(.cancel)
             return

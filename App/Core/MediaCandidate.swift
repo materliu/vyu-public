@@ -41,5 +41,6 @@ struct DownloadRecord: Identifiable, Codable, Equatable {
     var hasAudio: Bool?
     var createdAt: Date
     /// A verified iCloud copy may be kept while its replaceable local file is evicted.
+    var fileMD5: String? = nil
     var localCacheEvicted: Bool? = nil
 }

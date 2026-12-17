@@ -55,6 +55,23 @@ import XCTest
         XCTAssertEqual(restored.localURL(for: record), local)
     }
 
+    func testDuplicateFilesRemainAvailableUntilRemoved() async throws {
+        let source = try await fixture("direct.mp4")
+        let manager = try makeManager()
+        let first = try await manager.importLocalVideo(from: source, title: "A")
+        let second = try await manager.importLocalVideo(from: source, title: "B")
+        for _ in 0..<100 where manager.duplicateNotice == nil {
+            try await Task.sleep(for: .milliseconds(30))
+        }
+        XCTAssertNotNil(manager.duplicateNotice)
+        let current = try XCTUnwrap(manager.records.first { $0.id == second.id })
+        XCTAssertEqual(current.fileMD5?.count, 32)
+        XCTAssertEqual(manager.duplicate(of: current)?.id, first.id)
+        manager.removeRecord(id: first.id)
+        XCTAssertNil(manager.duplicate(of: current))
+        XCTAssertNotNil(manager.localURL(for: current))
+    }
+
     func testSilentImportKeepsNoAudioStatus() async throws {
         let source = try await fixture("silent.mp4")
         let manager = try makeManager()
